@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Підрахунок голосів</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:28px 18px 60px;background:#fff;color:#152457;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+h1{font-size:30px;margin:0 0 8px}h2{font-size:21px;margin:34px 0 8px}
+form{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+input,button{font:inherit;min-height:44px;border-radius:8px;padding:0 14px}
+input{border:2px solid #8fa6e6;flex:1 1 220px}button{border:0;background:#2443b8;color:#fff;font-weight:600;cursor:pointer}
+.r{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:4px 12px;padding:7px 0;border-top:1px solid #dfe7fa}
+.r b{text-align:right;font-variant-numeric:tabular-nums}.r i{grid-column:1/-1;height:8px;border-radius:4px;background:#ffd43b}
+.c{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #dfe7fa}
+.c.off{color:#7a86ab;text-decoration:line-through}.c button{text-decoration:none;background:#c81f33}.c.off button{background:#2443b8}
+</style>
+</head>
+<body>
+<h1>Підрахунок голосів</h1>
+<p id="msg">Введіть ключ організатора.</p>
+<form id="f"><input id="key" type="password" autocomplete="current-password" aria-label="Ключ організатора"><button>Показати результати</button></form>
+<div id="out"></div>
+<script src="config.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; };
+let works;
+const time = t => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
+async function call(body) {
+  works ||= await (await fetch('works.json')).json();
+  const r = await fetch((window.API || '') + '/api/admin', { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + $('key').value, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { $('msg').textContent = d.error === 'no_admin_key' ? 'На сервері ще не задано ADMIN_KEY.' : 'Ключ не підходить.'; $('out').replaceChildren(); return; }
+  const name = id => { const w = works.works.find(w => w.id === id); return w ? w.name + (w.title ? `, «${w.title}»` : '') : id; };
+  const got = Object.fromEntries(d.tally.map(t => [t.work, t]));
+  $('msg').textContent = `Проголосувало пристроїв: ${d.voters}. Стан на ${time(d.now)}.`;
+  const out = works.nominations.map(n => {
+    const list = works.works.filter(w => w.nom === n.id).map(w => ({ id: w.id, v: got[w.id]?.valid || 0, t: got[w.id]?.total || 0 })).sort((a, b) => b.v - a.v), top = Math.max(1, list[0]?.v || 0);
+    return el('section', {}, el('h2', { textContent: n.name }), ...list.map(x => { const i = el('i'); i.style.width = 100 * x.v / top + '%'; if (!x.v) i.hidden = true; return el('div', { className: 'r' }, el('span', { textContent: name(x.id) }), el('b', { textContent: x.t > x.v ? `${x.v} (${x.t})` : x.v }), i); }));
+  });
+  const sus = el('section', {}, el('h2', { textContent: 'Багато голосів за одну роботу з однієї мережі' }), el('p', { textContent: 'Це може бути родина, клас на шкільному Wi-Fi або накрутка. Підозрілу мережу можна не враховувати, рішення легко скасувати.' }),
+    ...d.clusters.map(c => el('div', { className: 'c' + (c.excluded ? ' off' : '') }, el('span', { textContent: `Мережа ${c.net.slice(0, 6)}: ${c.c} за роботу: ${name(c.work)}, ${time(c.first)} – ${time(c.last)}` }), el('button', { type: 'button', textContent: c.excluded ? 'Повернути голоси' : 'Не враховувати', onclick: () => call({ net: c.net, excluded: !c.excluded }) }))));
+  if (!d.clusters.length) sus.append(el('p', { textContent: 'Поки таких немає.' }));
+  $('out').replaceChildren(sus, ...out);
+}
+$('f').onsubmit = e => { e.preventDefault(); call().catch(() => $('msg').textContent = 'Немає зв’язку із сервером.'); };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Різдвяне сяйво України 2026</title>
+<meta name="claude:search" content="Глядацьке голосування за дитячі різдвяні роботи: листівки, малюнки, декор і зірки. Відвідувач гортає галерею, відкриває фото на весь екран, віддає один голос у кожній номінації та стежить за рейтингом на ялинці, де лідер стоїть на верхівці. Нічне засніжене село й велика восьмикутна зірка, складена з малюнків. Онлайн-виставка, конкурс малюнків.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, noimageindex">
+<meta name="description" content="Глядацьке голосування конкурсу дитячої творчості. Оберіть по одній роботі в кожній номінації.">
+<meta name="theme-color" content="#14205f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cpath fill='%23ffd43b' d='M0-11 2.1-5.2 7.8-7.8 5.2-2.1 11 0 5.2 2.1 7.8 7.8 2.1 5.2 0 11-2.1 5.2-7.8 7.8-5.2 2.1-11 0-5.2-2.1-7.8-7.8-2.1-5.2z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;700&family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="scene" aria-hidden="true"></div>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div class="hero">
+    <div class="intro">
+      <h1>Різдвяне сяйво України</h1>
+      <p>Діти громади намалювали, виліпили й склали своє Різдво. Оберіть по одній роботі в кожній номінації.</p>
+      <p id="when" role="status">Голосування триває з 23 грудня, 18:00, до 24 грудня, 18:00.</p>
+      <div class="cta"><a class="go" href="#lystivka">Дивитися роботи</a><a class="go alt" href="#reitynh">Живий рейтинг</a></div>
+    </div>
+    <div class="starbox"><svg id="star" viewBox="-318 -318 636 700" preserveAspectRatio="xMidYMin slice" role="img" aria-label="Восьмикутна різдвяна зірка, складена з дитячих малюнків"></svg></div>
+  </div>
+</header>
+
+<main id="wall"><p class="load">Завантажуємо роботи…</p></main>
+
+<section id="reitynh">
+  <h2>Ялинка рейтингу</h2>
+  <p class="hint">Кожен голос піднімає роботу вище. Лідер сяє на верхівці.</p>
+  <div id="tabs" role="tablist" aria-label="Номінація"></div>
+  <div class="rating">
+    <div id="tree"><div id="fir" aria-hidden="true"></div><div id="toys"></div></div>
+    <div class="board"><p id="empty"></p><ol id="list"></ol></div>
+  </div>
+</section>
+
+<footer>
+  <div class="foot">
+    <div>
+      <h2>Чесне голосування</h2>
+      <p>Один пристрій має один голос у кожній номінації, анонімна вкладка другого голосу не дає. До закриття голосування вибір можна змінити.</p>
+      <p>Щоб це працювало, ми зберігаємо зашифрований відбиток вашої IP-адреси та пристрою. Самої адреси й особистих даних не зберігаємо.</p>
+    </div>
+    <div>
+      <h2>Що далі</h2>
+      <p>Результати конкурсу оголосимо 25 грудня 2026 року.</p>
+      <p>Оригінали робіт із номінації «Листівка захисникові» чекаємо в ліцеї до 28 грудня. Волонтери передадуть їх захисникам і захисницям.</p>
+      <p>Організатори: Степанівський ліцей і молодіжний простір «Повір у себе».</p>
+    </div>
+  </div>
+</footer>
+
+<nav id="bar" aria-label="Номінації"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="view" aria-labelledby="vname">
+  <button class="x" id="vclose" aria-label="Закрити">×</button>
+  <div id="vshots" tabindex="0"></div>
+  <div class="vbar">
+    <button class="arrow" id="vprev" aria-label="Назад">‹</button>
+    <div class="vtext"><h2 id="vname"></h2><p id="vinfo"></p></div>
+    <button class="vote" id="vvote"></button>
+    <button class="arrow" id="vnext" aria-label="Далі">›</button>
+  </div>
+</dialog>
+<script src="config.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
