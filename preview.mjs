@@ -8,4 +8,4 @@ await pack('pack1', small, 620, 74);
 await pack('pack2', big.slice(0, 50), 1300, 76); await pack('pack3', big.slice(50), 1300, 76);
 for (const f of ['style.css', 'art.js', 'config.js', 'app.js', 'works.json']) fs.copyFileSync('public/' + f, `${out}/${f}`);
 fs.writeFileSync(`${out}/index.html`, fs.readFileSync('public/index.html', 'utf8').replace('<html lang="uk">', '<html lang="uk" data-preview>')
-  .replace('<script src="app.js"></script>', '<script src="pack1.js"></script>\n<script src="app.js"></script>\n<script src="pack2.js" async></script>\n<script src="pack3.js" async></script>'));
+  .replace(/<script src="app.js[^"]*"><\/script>/, '<script src="pack1.js"></script>\n<script src="app.js"></script>\n<script src="pack2.js" async></script>\n<script src="pack3.js" async></script>'));
