@@ -174,7 +174,7 @@ function card(w) {
   c.dataset.id = w.id; c.style.setProperty('--a', (pw / ph).toFixed(4));
   return c;
 }
-const SHORT = { lystivka: 'Листівка', palitra: 'Палітра', dekor: 'Декор', symvoly: 'Символи', litsei: 'Ліцей' };
+const SHORT = { lystivka: 'Листівка', palitra: 'Палітра', dekor: 'Декор', symvoly: 'Символи' };
 const FIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l5 7h-3l5 6h-3.500l5 6H14v3h-4v-3H3.500l5-6H5l5-6H7z"/></svg>';
 function build() {
   $('wall').replaceChildren(...data.nominations.map(n => {

@@ -50,7 +50,6 @@ section h2{font-size:clamp(30px,5vw,62px)}
 #palitra{--bg:var(--sky);--p:#fff;--o:.35}
 #dekor{--bg:var(--red);--p:#fff;--o:.1;color:#fff}
 #symvoly{--bg:var(--ultra);--p:#fff;--o:.1;color:#fff}
-#litsei{--bg:var(--yellow);--p:#d8901a;--o:.28}
 #reitynh{--bg:var(--night);--p:#8fb4ee;--o:.09;color:#fff;padding-bottom:70px}
 
 /* Гірлянда над розділом загоряється, коли голос віддано */
@@ -86,7 +85,6 @@ section h2{font-size:clamp(30px,5vw,62px)}
 .vote[aria-pressed=true]{background:var(--yellow);color:var(--ink);box-shadow:0 3px 0 #d39a14}
 .vote[aria-pressed=true] svg{animation:pop .6s cubic-bezier(.2,1.8,.4,1)}
 .card.mine{outline:5px solid var(--yellow)}
-#litsei .card.mine{outline-color:var(--ultra)}
 @keyframes pop{from{transform:scale(0) rotate(-160deg)}}
 .load{color:var(--ink);background:#fff;margin:0;padding:60px 24px;text-align:center}
 .spark{position:fixed;z-index:20;pointer-events:none}

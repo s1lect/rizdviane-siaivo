@@ -21,7 +21,8 @@ function parse(folder, file) {
 }
 
 const works = [];
-for (const nom of cfg.nominations) {
+// mixed: папки, де лежать роботи різних номінацій; номінацію кожної вказано в `to`
+for (const nom of [...cfg.nominations, ...cfg.mixed]) {
   const dir = path.join(cfg.source, nom.folder), groups = new Map();
   for (const file of fs.readdirSync(dir)) {
     if (!/\.(jpe?g|png|webp)$/i.test(file) || cfg.skip.includes(`${nom.folder}/${file}`)) continue;
@@ -33,6 +34,8 @@ for (const nom of cfg.nominations) {
   for (const [key, files] of groups) {
     files.sort((a, b) => a.n - b.n);
     const k = `${nom.folder}/${key}`, id = crypto.createHash('sha1').update(k).digest('hex').slice(0, 8);
+    const nomId = nom.to ? nom.to[key] : nom.id;
+    if (!nomId) throw new Error(`Вкажіть номінацію для «${k}» у curation.json, розділ mixed`);
     const [person, ...rest] = key.replace(/ \(2\)$/, '').split(' - ');
     const [last, first] = person.replace(/\s+\d+-?[А-ЯІЇЄҐ]$/u, '').split(/\s+/);
     const photos = [];
@@ -43,9 +46,11 @@ for (const nom of cfg.nominations) {
       await img.clone().resize(1000, 680, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toFile(`${out}/${id}-${i + 1}s.webp`);
       photos.push([big.width, big.height]);
     }
-    works.push({ id, nom: nom.id, name: cfg.names[k] || `${first} ${last}`, title: cfg.titles[k] || rest.join('. '), photos });
+    works.push({ id, nom: nomId, name: cfg.names[k] || `${first} ${last}`, title: cfg.titles[k] || rest.join('. '), photos });
   }
 }
+const order = cfg.nominations.map(n => n.id);
+works.sort((a, b) => order.indexOf(a.nom) - order.indexOf(b.nom));
 const data = { nominations: cfg.nominations.map(({ id, name }) => ({ id, name })), works };
 fs.writeFileSync('public/works.json', '{"nominations":' + JSON.stringify(data.nominations) + ',\n"works":[\n' + works.map(w => JSON.stringify(w)).join(',\n') + '\n]}\n');
 for (const n of data.nominations) console.log(n.name, works.filter(w => w.nom === n.id).length);
