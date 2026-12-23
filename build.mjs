@@ -20,7 +20,7 @@ function parse(folder, file) {
   return { key: base, n };
 }
 
-const works = [];
+const works = [], entries = new Map();
 // mixed: папки, де лежать роботи різних номінацій; номінацію кожної вказано в `to`
 for (const nom of [...cfg.nominations, ...cfg.mixed]) {
   const dir = path.join(cfg.source, nom.folder), groups = new Map();
@@ -33,7 +33,18 @@ for (const nom of [...cfg.nominations, ...cfg.mixed]) {
   }
   for (const [key, files] of groups) {
     files.sort((a, b) => a.n - b.n);
-    const k = `${nom.folder}/${key}`, id = crypto.createHash('sha1').update(k).digest('hex').slice(0, 8);
+    entries.set(`${nom.folder}/${key}`, { nom, key, files: files.map(f => path.join(dir, f.file)) });
+  }
+}
+// merge: дві роботи одного автора показуємо однією карткою; голоси за обидві сервер рахує разом
+const idOf = k => crypto.createHash('sha1').update(k).digest('hex').slice(0, 8), merged = {};
+for (const [from, to] of Object.entries(cfg.merge || {})) {
+  entries.get(to).files.push(...entries.get(from).files);
+  entries.delete(from); merged[idOf(from)] = idOf(to);
+}
+{
+  for (const [k, { nom, key, files }] of entries) {
+    const id = crypto.createHash('sha1').update(k).digest('hex').slice(0, 8);
     const nomId = nom.to ? nom.to[key] : nom.id;
     if (!nomId) throw new Error(`Вкажіть номінацію для «${k}» у curation.json, розділ mixed`);
     const [person, ...rest] = key.replace(/ \(2\)$/, '').split(' - ');
@@ -41,7 +52,7 @@ for (const nom of [...cfg.nominations, ...cfg.mixed]) {
     const photos = [];
     for (const [i, f] of files.entries()) {
       // .rotate() вирівнює фото; метадані (зокрема GPS) sharp не переносить
-      const img = sharp(path.join(dir, f.file)).rotate();
+      const img = sharp(f).rotate();
       const big = await img.clone().resize(1700, 1700, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(`${out}/${id}-${i + 1}.webp`);
       await img.clone().resize(1000, 680, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toFile(`${out}/${id}-${i + 1}s.webp`);
       photos.push([big.width, big.height]);
@@ -51,7 +62,7 @@ for (const nom of [...cfg.nominations, ...cfg.mixed]) {
 }
 const order = cfg.nominations.map(n => n.id);
 works.sort((a, b) => order.indexOf(a.nom) - order.indexOf(b.nom));
-const data = { nominations: cfg.nominations.map(({ id, name }) => ({ id, name })), works };
-fs.writeFileSync('public/works.json', '{"nominations":' + JSON.stringify(data.nominations) + ',\n"works":[\n' + works.map(w => JSON.stringify(w)).join(',\n') + '\n]}\n');
+const data = { nominations: cfg.nominations.map(({ id, name }) => ({ id, name })), merged, works };
+fs.writeFileSync('public/works.json', '{"nominations":' + JSON.stringify(data.nominations) + ',\n"merged":' + JSON.stringify(merged) + ',\n"works":[\n' + works.map(w => JSON.stringify(w)).join(',\n') + '\n]}\n');
 for (const n of data.nominations) console.log(n.name, works.filter(w => w.nom === n.id).length);
 console.log('разом', works.length, 'робіт,', works.reduce((s, w) => s + w.photos.length, 0), 'фото');
