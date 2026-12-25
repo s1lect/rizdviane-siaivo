@@ -80,23 +80,21 @@ async function api(req, env, url, allowed) {
         return json({ ...times, ...(await ballot.report()) });
       }
     }
-    if (url.pathname === '/api/jury') return jury(req, env);
+    if (url.pathname.startsWith('/api/jury')) return jury(req, env);
     return json({ error: 'not_found' }, 404);
 }
 
-// Оцінки журі приходять уже зашифрованими: сервер лише зберігає їх і стежить за версіями
+// Оцінки журі приходять уже зашифрованими. Сервер перевіряє, хто пише, зберігає й стежить за версіями
 async function jury(req, env) {
-  const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
-  if (!env.JURY_HASH) return json({ error: 'no_jury' }, 503);
+  if (!env.JURY_USERS) return json({ error: 'no_jury' }, 503);
+  const [, id, token] = (req.headers.get('authorization') || '').match(/^Bearer ([a-z]{3})\.([0-9a-f]{64})$/) || [];
+  if (!id) return json({ error: 'login' }, 401);
+  let body = null;
+  if (req.method === 'POST') { try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); } }
+  else if (req.method !== 'GET') return json({ error: 'bad_request' }, 400);
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
-  if (!(await sameKey([...d].map(b => b.toString(16).padStart(2, '0')).join(''), env.JURY_HASH))) return json({ error: 'wrong_key' }, 401);
-  const room = env.JURY.get(env.JURY.idFromName('2026'));
-  if (req.method === 'GET') return json({ docs: await room.all() });
-  if (req.method !== 'POST') return json({ error: 'bad_request' }, 400);
-  let b; try { b = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
-  if (!/^[a-z]{3}$/.test(b?.id || '') || typeof b.data !== 'string' || b.data.length > 400000 || !Number.isInteger(b.v)) return json({ error: 'bad_request' }, 400);
-  const r = await room.put(b.id, b.data, b.v);
-  return json(r, r.error ? 409 : 200);
+  const r = await env.JURY.get(env.JURY.idFromName('2026')).call(id, [...d].map(b => b.toString(16).padStart(2, '0')).join(''), network(req.headers.get('cf-connecting-ip') || 'unknown'), body);
+  return json(r.body, r.status);
 }
 
 export class Ballot extends DurableObject {
@@ -170,23 +168,55 @@ export class Ballot extends DurableObject {
   }
 }
 
+// Хто що може: член журі пише лише свої оцінки; голова й адміністратор вирішують спірні питання;
+// адміністратор керує доступом і відкриває підсумки, але чужих оцінок змінити не може
 export class Jury extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.sql.exec('CREATE TABLE IF NOT EXISTS docs (id TEXT PRIMARY KEY, data TEXT, v INTEGER)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS docs (id TEXT PRIMARY KEY, data TEXT, v INTEGER);
+      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, hash TEXT, k TEXT, own INTEGER);
+      CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at INTEGER);
+      CREATE TABLE IF NOT EXISTS conf (k TEXT PRIMARY KEY, v TEXT);`);
+    this.known = Object.fromEntries((env.JURY_USERS || '').split(',').map(p => p.split(':')));
+    this.chair = env.JURY_CHAIR; this.fails = new Map();
   }
 
-  all() {
-    return Object.fromEntries(this.sql.exec('SELECT id, data, v FROM docs').toArray().map(r => [r.id, { data: r.data, v: r.v }]));
-  }
+  get set() { return JSON.parse(this.sql.exec(`SELECT v FROM conf WHERE k = 'set'`).toArray()[0]?.v || '{"closed":false,"shown":false}'); }
 
-  // Запис проходить, лише якщо ніхто не встиг змінити документ раніше
-  put(id, data, v) {
-    const now = this.sql.exec('SELECT v FROM docs WHERE id = ?', id).toArray()[0]?.v || 0;
-    if (now !== v) return { error: 'conflict', v: now };
-    if (!now && this.sql.exec('SELECT count(*) AS c FROM docs').one().c >= 12) return { error: 'full' };
-    this.sql.exec('INSERT OR REPLACE INTO docs VALUES (?, ?, ?)', id, data, now + 1);
-    return { v: now + 1 };
+  call(id, hash, net, b) {
+    const no = (status, error, more) => ({ status, body: { error, ...more } }), ok = body => ({ status: 200, body });
+    const now = Date.now(), f = this.fails.get(net);
+    if (f && f.until < now) this.fails.delete(net); else if (f?.n >= 15) return no(429, 'slow');
+    const own = this.sql.exec('SELECT hash, k FROM users WHERE id = ?', id).toArray()[0], want = own?.hash || this.known[id];
+    if (!want || hash !== want) { const x = this.fails.get(net) || { n: 0 }; x.n++; x.until = now + 600000; this.fails.set(net, x); return no(401, 'wrong'); }
+    this.fails.delete(net);
+    const adm = id === 'adm', set = this.set;
+    if (now - (this.sql.exec('SELECT at FROM seen WHERE id = ?', id).toArray()[0]?.at || 0) > 20000) this.sql.exec('INSERT OR REPLACE INTO seen VALUES (?, ?)', id, now);
+
+    if (!b) {
+      const may = d => adm || d === id || d === 'dec' || (d === 'res' && set.shown);
+      const docs = Object.fromEntries(this.sql.exec('SELECT id, data, v FROM docs').toArray().filter(r => may(r.id)).map(r => [r.id, { data: r.data, v: r.v }]));
+      return ok({ docs, set, k: own?.k, ...(adm && { own: this.sql.exec('SELECT id FROM users WHERE own = 1').toArray().map(r => r.id), seen: Object.fromEntries(this.sql.exec('SELECT id, at FROM seen').toArray().map(r => [r.id, r.at])) }) });
+    }
+    if (b.act === 'doc') {
+      const { data, v } = b, d = b.id;
+      if (typeof data !== 'string' || data.length > 400000 || !Number.isInteger(v)) return no(400, 'bad_request');
+      const may = (d === id && !adm) || (d === 'dec' && (adm || id === this.chair)) || (adm && (d === 'res' || d === 'vlt'));
+      if (!may) return no(403, 'not_yours');
+      if (d === id && set.closed) return no(423, 'closed');
+      const cur = this.sql.exec('SELECT v FROM docs WHERE id = ?', d).toArray()[0]?.v || 0;
+      if (cur !== v) return no(409, 'conflict');
+      this.sql.exec('INSERT OR REPLACE INTO docs VALUES (?, ?, ?)', d, data, cur + 1);
+      return ok({ v: cur + 1 });
+    }
+    if (b.act === 'set' && adm) {
+      const s = { closed: !!b.closed, shown: !!b.shown }; this.sql.exec(`INSERT OR REPLACE INTO conf VALUES ('set', ?)`, JSON.stringify(s)); return ok({ set: s });
+    }
+    // Новий пароль: сервер отримує лише відбиток і зашифровану в'язку ключів
+    if (b.act === 'pass' && (b.id === id || adm) && this.known[b.id] && /^[0-9a-f]{64}$/.test(b.hash || '') && typeof b.k === 'string' && b.k.length < 4000) {
+      this.sql.exec('INSERT OR REPLACE INTO users VALUES (?, ?, ?, ?)', b.id, b.hash, b.k, b.id === id ? 1 : 0); return ok({ done: true });
+    }
+    return no(403, 'not_yours');
   }
 }

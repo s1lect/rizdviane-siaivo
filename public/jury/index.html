@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noimageindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#14205f">
+<meta name="theme-color" content="#0f3a31">
 <meta name="description" content="Закрита сторінка для членів журі конкурсу дитячої творчості.">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
@@ -14,43 +14,29 @@
 <link rel="stylesheet" href="jury.css">
 </head>
 <body>
-<div id="gate">
-  <div class="scene" aria-hidden="true"></div><canvas class="snow" aria-hidden="true"></canvas>
-  <div class="hero">
-    <div class="intro">
-      <h1>Журі різдвяного сяйва</h1>
-      <p id="gmsg" role="status">Відкриваємо роботи…</p>
-      <form id="gform" hidden><label for="gcode">Код доступу або посилання</label><div><input id="gcode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button class="go">Відкрити</button></div></form>
-      <div id="names" hidden></div>
-    </div>
-    <div class="starbox"><svg id="star" viewBox="-318 -318 636 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg></div>
-  </div>
+<div id="login" hidden>
+  <div class="hang" id="hangl" aria-hidden="true"></div>
+  <div class="door"><i class="lamp"></i><div class="frame"><form id="lf">
+    <h1>Журі конкурсу</h1><p>«Різдвяне сяйво України», 2026</p>
+    <label for="lg">Логін</label><input id="lg" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="pw">Пароль</label><div class="pw"><input id="pw" type="password" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="button" id="eye" aria-pressed="false">Показати</button></div>
+    <label class="ck"><input id="stay" type="checkbox" checked>Це мій пристрій, не виходити</label>
+    <button class="b main" id="lb">Увійти</button><p id="lm" role="alert"></p>
+  </form></div></div>
+  <div class="hang" id="hangr" aria-hidden="true"></div>
+  <div class="floor" aria-hidden="true"></div>
 </div>
 
 <div id="app" hidden>
-  <header><div class="scene" aria-hidden="true"></div><canvas class="snow" aria-hidden="true"></canvas>
-    <div class="top"><p class="brand">Журі різдвяного сяйва</p><button id="me" aria-haspopup="dialog"></button></div>
-    <p id="status" role="status"></p>
-  </header>
-
-  <main id="v-roboty">
-    <div class="rail"><div id="chips" role="group" aria-label="Номінація"></div><p id="prog"></p><div id="strip" aria-label="Роботи"></div></div>
-    <div id="desk"><div class="work">
-      <div class="stage"><div id="shots" tabindex="0" aria-label="Фото роботи"></div><div id="dots"></div></div>
-      <article id="panel"></article>
-    </div></div>
-  </main>
-  <main id="v-pytannia" hidden></main>
-  <main id="v-pidsumky" hidden></main>
-  <nav id="bar" aria-label="Розділи"><a href="#roboty">Роботи</a><a href="#pytannia">Питання<b id="nq"></b></a><a href="#pidsumky">Підсумки</a><button id="next">Далі</button></nav>
+  <header><a class="brand" href="#zaly">Журі «Різдвяне сяйво»</a><nav id="nav" aria-label="Розділи"></nav><button id="me" aria-haspopup="dialog"><span id="men"></span><small id="st" role="status"></small></button></header>
+  <main id="view" tabindex="-1"></main>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="zoom" aria-label="Фото крупно"><button class="x" aria-label="Закрити">×</button><div><img alt=""></div></dialog>
-<dialog id="prof" aria-labelledby="proft"><button class="x" aria-label="Закрити">×</button><div id="profb"></div></dialog>
-<dialog id="show" aria-label="Оголошення переможців"><div class="scene" aria-hidden="true"></div><canvas class="snow" aria-hidden="true"></canvas><div id="slide"></div><div class="sbar"><button class="arrow" id="sprev" aria-label="Назад">‹</button><span id="scount"></span><button class="arrow" id="snext" aria-label="Далі">›</button></div><button class="x" aria-label="Закрити">×</button></dialog>
+<dialog id="box" aria-labelledby="boxt"><button class="x" aria-label="Закрити">×</button><div id="boxb"></div></dialog>
+<dialog id="show" aria-label="Оголошення переможців"><div id="slide"></div><i class="cur l"></i><i class="cur r"></i><div class="sbar"><button id="sprev">Назад</button><span id="scount"></span><button id="snext">Далі</button></div><button class="x" aria-label="Закрити">×</button></dialog>
 <script src="../config.js"></script>
-<script src="../art.js"></script>
 <script src="store.js"></script>
 <script src="jury.js"></script>
 </body>

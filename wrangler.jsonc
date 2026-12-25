@@ -11,8 +11,9 @@
     "CLOSES_AT": "2026-12-24T18:00:00+02:00",
     // Скільки різних пристроїв з однієї IP-адреси можуть проголосувати в одній номінації
     "MAX_PER_IP": "10",
-    // Відбиток ключа журі; оновлює npm run jury
-    "JURY_HASH": "bf636dad17dba555189bdf81ab873f301ba21e942ad673e5aadc8de95748976b",
+    // Відбитки паролів журі (самих паролів тут немає); оновлює npm run jury
+    "JURY_USERS": "man:6e6f94dff4b8f446c96de39867e59278a9646b5228f82c8825afef60c53243d1,hla:7fd2b6c9a781f5bb90ec034ff56cd41d97f03fae49aca39734f27206e16c04b0,kac:521be1f3d08fe1630bdca447418ea3ef379a9559871bfd0838a23a8e519d34f6,rod:694d6647f0fdc572f595f29e76d74813748f9e4a743bda9a857ac3f973011889,hov:c7a873b1d395d275df1b6ee9bce8e0cb690340de5aa81d264b0da2d0a9c1e6bf,adm:8f8543758f3b03074a2d7d3433fd2bb7260c4ac7864fa27108a5b569717e8a74",
+    "JURY_CHAIR": "man",
     // Звідки сторінка може надсилати голоси (через пробіл)
     "ALLOWED_ORIGINS": "https://s1lect.github.io"
   }
