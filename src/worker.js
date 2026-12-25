@@ -80,7 +80,23 @@ async function api(req, env, url, allowed) {
         return json({ ...times, ...(await ballot.report()) });
       }
     }
+    if (url.pathname === '/api/jury') return jury(req, env);
     return json({ error: 'not_found' }, 404);
+}
+
+// Оцінки журі приходять уже зашифрованими: сервер лише зберігає їх і стежить за версіями
+async function jury(req, env) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  if (!env.JURY_HASH) return json({ error: 'no_jury' }, 503);
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  if (!(await sameKey([...d].map(b => b.toString(16).padStart(2, '0')).join(''), env.JURY_HASH))) return json({ error: 'wrong_key' }, 401);
+  const room = env.JURY.get(env.JURY.idFromName('2026'));
+  if (req.method === 'GET') return json({ docs: await room.all() });
+  if (req.method !== 'POST') return json({ error: 'bad_request' }, 400);
+  let b; try { b = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
+  if (!/^[a-z]{3}$/.test(b?.id || '') || typeof b.data !== 'string' || b.data.length > 400000 || !Number.isInteger(b.v)) return json({ error: 'bad_request' }, 400);
+  const r = await room.put(b.id, b.data, b.v);
+  return json(r, r.error ? 409 : 200);
 }
 
 export class Ballot extends DurableObject {
@@ -151,5 +167,26 @@ export class Ballot extends DurableObject {
   exclude(net, on) {
     this.sql.exec(on ? 'INSERT OR IGNORE INTO excluded VALUES (?)' : 'DELETE FROM excluded WHERE net = ?', net);
     this.counts = null;
+  }
+}
+
+export class Jury extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS docs (id TEXT PRIMARY KEY, data TEXT, v INTEGER)');
+  }
+
+  all() {
+    return Object.fromEntries(this.sql.exec('SELECT id, data, v FROM docs').toArray().map(r => [r.id, { data: r.data, v: r.v }]));
+  }
+
+  // Запис проходить, лише якщо ніхто не встиг змінити документ раніше
+  put(id, data, v) {
+    const now = this.sql.exec('SELECT v FROM docs WHERE id = ?', id).toArray()[0]?.v || 0;
+    if (now !== v) return { error: 'conflict', v: now };
+    if (!now && this.sql.exec('SELECT count(*) AS c FROM docs').one().c >= 12) return { error: 'full' };
+    this.sql.exec('INSERT OR REPLACE INTO docs VALUES (?, ?, ?)', id, data, now + 1);
+    return { v: now + 1 };
   }
 }

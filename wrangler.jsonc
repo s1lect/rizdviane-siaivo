@@ -3,14 +3,16 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "BALLOT", "class_name": "Ballot" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ballot"] }],
+  "durable_objects": { "bindings": [{ "name": "BALLOT", "class_name": "Ballot" }, { "name": "JURY", "class_name": "Jury" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ballot"] }, { "tag": "v2", "new_sqlite_classes": ["Jury"] }],
   "vars": {
     // Час київський (+02:00 взимку)
     "OPENS_AT": "2026-12-23T18:00:00+02:00",
     "CLOSES_AT": "2026-12-24T18:00:00+02:00",
     // Скільки різних пристроїв з однієї IP-адреси можуть проголосувати в одній номінації
     "MAX_PER_IP": "10",
+    // Відбиток ключа журі; оновлює npm run jury
+    "JURY_HASH": "bf636dad17dba555189bdf81ab873f301ba21e942ad673e5aadc8de95748976b",
     // Звідки сторінка може надсилати голоси (через пробіл)
     "ALLOWED_ORIGINS": "https://s1lect.github.io"
   }

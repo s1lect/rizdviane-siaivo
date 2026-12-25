@@ -2,3 +2,4 @@ node_modules
 .dev.vars
 .wrangler
 works-dir.txt
+jury-private
