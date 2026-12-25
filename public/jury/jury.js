@@ -54,19 +54,22 @@ async function boot() {
 }
 function door(msg) {
   $('login').hidden = false; $('app').hidden = true; $('lm').textContent = msg || '';
-  if (!$('hangl').children.length) for (const [i, id] of HANG.entries()) $(i % 2 ? 'hangr' : 'hangl').insertAdjacentHTML('beforeend', `<div class="frame"><img src="../img/${id}-1s.webp" alt=""></div>`);
+  if (!$('hangl').children.length) for (const [i, id] of HANG.entries()) $(i % 2 ? 'hangr' : 'hangl').insertAdjacentHTML('beforeend', `<div class="frame tilt" style="--i:${i}"><img src="../img/${id}-1s.webp" alt=""></div>`);
+  $('login').classList.remove('opened'); $('login').classList.toggle('first', !msg); dust(true);
 }
+let dusty = null; const dust = on => { if (on && !dusty) dusty = FX.field($('dust'), 'dust'); if (!on && dusty) { dusty.stop(); dusty = null; } };
 $('eye').onclick = () => { const p = $('pw'), s = p.type === 'password'; p.type = s ? 'text' : 'password'; $('eye').textContent = s ? 'Сховати' : 'Показати'; $('eye').setAttribute('aria-pressed', s); };
 $('lf').onsubmit = async e => {
   e.preventDefault(); const b = $('lb'); b.disabled = true; b.textContent = 'Відчиняємо…'; $('lm').textContent = '';
-  try { me = await STORE.login($('lg').value, $('pw').value, $('stay').checked); await enter(); $('pw').value = ''; }
-  catch (x) { $('lm').textContent = { bad: 'Логін або пароль не підійшов. Перевірте, чи ввімкнено англійську розкладку, і спробуйте ще раз.', slow: 'Забагато спроб. Зачекайте десять хвилин і спробуйте знову.', net: 'Немає зв’язку. Перевірте інтернет і спробуйте ще раз.', old: 'Цей браузер застарий. Відкрийте сторінку в новому Chrome або Safari.' }[x.message] || 'Не вдалося увійти. Оновіть сторінку й спробуйте ще раз.'; }
+  try { me = await STORE.login($('lg').value, $('pw').value, $('stay').checked); $('login').classList.remove('first'); $('login').classList.add('opened'); await Promise.all([enter(true), FX.wait(850)]); await FX.go('gate', unveil); $('pw').value = ''; }
+  catch (x) { const L = $('login').classList; L.remove('opened', 'first', 'nope'); void $('login').offsetWidth; L.add('nope'); $('lm').textContent = { bad: 'Логін або пароль не підійшов. Перевірте, чи ввімкнено англійську розкладку, і спробуйте ще раз.', slow: 'Забагато спроб. Зачекайте десять хвилин і спробуйте знову.', net: 'Немає зв’язку. Перевірте інтернет і спробуйте ще раз.', old: 'Цей браузер застарий. Відкрийте сторінку в новому Chrome або Safari.' }[x.message] || 'Не вдалося увійти. Оновіть сторінку й спробуйте ще раз.'; }
   b.disabled = false; b.textContent = 'Увійти';
 };
-async function enter() {
+const unveil = () => { $('login').hidden = true; $('app').hidden = false; view = ''; route(true); status(); };
+async function enter(wait) {
   const [d, t] = await Promise.all([STORE.json('data'), STORE.json('thumbs')]); O = d.org; W = d.works; T = t; J = O.jury; by = Object.fromEntries(W.map(w => [w.id, w]));
   await STORE.start(J.map(j => j.id), O.chair, event); STORE.offline(d.photos, () => { offline = true; });
-  $('login').hidden = true; $('app').hidden = false; view = ''; route(); status();
+  if (!wait) unveil();
 }
 const LINES = { wait: 'Перевіряю…', busy: 'Зберігаю…', yes: 'Збережено', no: 'Лише на пристрої', off: 'Без зв’язку', late: 'Оцінювання закрито' };
 function status() { $('men').textContent = isA() ? 'Адміністратор' : P(me.id).name; $('st').textContent = LINES[STORE.st] || ''; }
@@ -80,25 +83,44 @@ function event(k) {
 /* ---------- Навігація ---------- */
 const MENU = () => [...(isA() ? [['admin', 'Адмінка']] : []), ['zaly', 'Зали'], ...(rules() ? [['pytannia', 'Питання']] : []), ['pidsumky', 'Підсумки']];
 function nav() { const n = live().filter(unsolved).length, on = { zala: 'zaly', robota: 'zaly' }[view] || view; $('nav').innerHTML = MENU().map(([k, v]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${v}${k === 'pytannia' && n ? `<b>${n}</b>` : ''}</a>`).join(''); }
-function route() {
-  if (!O) return; let [v, ...r] = location.hash.slice(1).split('-'); const home = isA() ? 'admin' : 'zaly'; r = r.join('-');
+let last = '', lastScroll = 0;
+function route(plain) {
+  if (!O || $('app').hidden) return; let [v, ...r] = location.hash.slice(1).split('-'); const home = isA() ? 'admin' : 'zaly'; r = r.join('-');
   if (!['zaly', 'zala', 'robota', 'pytannia', 'pidsumky', 'admin'].includes(v) || (v === 'admin' && !isA()) || (v === 'pytannia' && !rules()) || (v === 'zala' && !N[r]) || (v === 'robota' && !by[r])) [v, r] = [home, ''];
-  const ch = v !== view || r !== arg; view = v; arg = r; if (ch) shot = 0; draw(); if (ch) { scrollTo(0, 0); $('view').focus({ preventScroll: true }); }
+  if (v === view && r === arg) return draw();
+  const ov = view, oa = arg, V = $('view'), room = ov === 'robota' && v === 'robota', L = room ? hall(nomOf(by[r])) : [], fwd = !room || L.indexOf(by[r]) > L.indexOf(by[oa]) || nomOf(by[r]) !== nomOf(by[oa]);
+  const type = ov === 'zaly' && v === 'zala' ? 'enter' : ov === 'zala' && v === 'zaly' ? 'leave' : ov === 'zala' && v === 'robota' ? 'open' : ov === 'robota' && v === 'zala' && nomOf(by[oa]) === r ? 'close' : room ? fwd ? 'next' : 'prev' : 'fade';
+  if (ov === 'zala') lastScroll = scrollY;
+  const tile = i => V.querySelector(`.pc[href="#robota-${i}"] .frame`), arch = n => V.querySelector(`.doors a[href="#zala-${n}"]`), seen = e => { if (!e) return null; const b = e.getBoundingClientRect(); return b.bottom > 60 && b.top < innerHeight ? e : null; };
+  const change = () => {
+    view = v; arg = r; shot = 0; V.classList.remove('back'); clearTimeout(route.t); V.classList.add('arrive'); if (type === 'close') V.classList.add('back'); draw(); route.t = setTimeout(() => V.classList.remove('arrive'), 2600);
+    if (type === 'close') { scrollTo(0, lastScroll); const t = tile(oa); if (t && !seen(t)) t.scrollIntoView({ block: 'center' }); } else scrollTo(0, 0);
+    V.focus({ preventScroll: true }); dust(v === 'robota' || v === 'zala');
+  };
+  if (plain === true) return change();
+  FX.go(type, change, () => {
+    if (type === 'enter') FX.portal(arch(r)); if (type === 'open') FX.name(tile(r), 'art'); if (type === 'close') FX.name(seen(V.querySelector('.pic .frame')), 'art');
+    if (room) FX.name(seen(V.querySelector('.pic')), 'piA'); if (ov === 'robota') FX.name(seen(V.querySelector('.plate')), 'plA');
+  }, () => {
+    if (type === 'leave') FX.portal(arch(oa)); if (type === 'open') FX.name(V.querySelector('.pic .frame'), 'art'); if (type === 'close') FX.name(seen(tile(oa)), 'art');
+    if (room) FX.name(V.querySelector('.pic'), 'piB'); if (v === 'robota') FX.name(seen(V.querySelector('.plate')), 'plB');
+  });
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => route());
 const PAGE = { zaly, zala, robota, pytannia, pidsumky, admin };
 function draw() { if (!O || $('app').hidden) return; const y = scrollY, a = document.activeElement, q = a && $('view').contains(a) && ['data-k', 'data-v', 'data-adm', 'data-id', 'data-f', 'data-dip', 'data-aw'].filter(x => a.hasAttribute(x)).map(x => `[${x}="${a.getAttribute(x)}"]`).join(''); nav(); PAGE[view](); scrollTo(0, y); if (q) $('view').querySelector(q)?.focus({ preventScroll: true }); }
 
 /* ---------- Зали ---------- */
 function zaly() {
   const t = need(), n = isJ() ? doneBy(me.id) : 0, left = t - n, h = new Date().getHours(), hi = h < 5 ? 'Доброї ночі' : h < 11 ? 'Доброго ранку' : h < 18 ? 'Добрий день' : 'Добрий вечір';
-  $('view').innerHTML = `<div class="lobby"><div class="in"><h1>${isJ() ? `${hi}, ${esc(P(me.id).voc)}!` : 'Зали виставки'}</h1><p>${isA() ? `Тут ${robit(W.length)} у чотирьох залах. Бали ставлять члени журі зі своїх акаунтів.` : S.set.shown ? 'Оцінювання завершено. Підсумки вже відкрито.' : locked() ? 'Оцінювання закрито. Підсумки з’являться, щойно їх відкриє адміністратор.' : !left ? 'Ви оцінили всі роботи. Дякуємо! До закриття оцінювання бали ще можна змінити.' : n ? `Ви оцінили ${n} з ${t}. Залишилося ${left}, продовжуйте з будь-якої зали.` : `На вас чекають ${robit(t)} у чотирьох залах. Почніть з будь-якої: над кожною оціненою роботою загоряється лампа.`}</p>
-<div class="doors">${Object.entries(N).map(([k, v]) => { const L = hall(k), w = L[Math.min(L.length - 1, 1)], d = isJ() ? doneBy(me.id, k) : 0, a = need(k); return `<a href="#zala-${k}" style="--w:${WALL[k]}">${w ? `<span class="frame" aria-hidden="true"><img src="${th(w)}" ${dim(w)} alt=""></span>` : ''}<b>${v}</b><span class="${isJ() && d === a ? 'ok' : ''}">${isA() ? robit(a) : d === a ? 'Усе оцінено' : `Оцінено ${d} з ${a}`}</span></a>`; }).join('')}</div></div><div class="floor"></div></div>`;
+  $('view').innerHTML = `<div class="lobby"><div class="in"><h1>${FX.letters(isJ() ? `${hi}, ${P(me.id).voc}!` : 'Зали виставки', esc)}</h1><p>${isA() ? `Тут ${robit(W.length)} у чотирьох залах. Бали ставлять члени журі зі своїх акаунтів.` : S.set.shown ? 'Оцінювання завершено. Підсумки вже відкрито.' : locked() ? 'Оцінювання закрито. Підсумки з’являться, щойно їх відкриє адміністратор.' : !left ? 'Ви оцінили всі роботи. Дякуємо! До закриття оцінювання бали ще можна змінити.' : n ? `Ви оцінили ${n} з ${t}. Залишилося ${left}, продовжуйте з будь-якої зали.` : `На вас чекають ${robit(t)} у чотирьох залах. Почніть з будь-якої: над кожною оціненою роботою загоряється лампа.`}</p>
+<div class="doors">${Object.entries(N).map(([k, v], i) => { const L = hall(k), w = L[Math.min(L.length - 1, 1)], sd = [L[2] || L[0], L[3] || L[0]], d = isJ() ? doneBy(me.id, k) : 0, a = need(k); return `<a href="#zala-${k}" class="${isJ() && d === a ? 'done' : ''}" style="--w:${WALL[k]};--i:${i}"><i class="glow"></i><i class="fl"></i>${sd.map((s, q) => s ? `<i class="sd ${q ? 'r' : 'l'}"><img src="${th(s)}" alt=""></i>` : '').join('')}${w ? `<span class="frame" aria-hidden="true"><img src="${th(w)}" ${dim(w)} alt=""></span>` : ''}<b>${v}</b><span class="${isJ() && d === a ? 'ok' : ''}">${isA() ? robit(a) : d === a ? 'Усе оцінено' : `Оцінено ${d} з ${a}`}${isJ() ? `<i class="meter"><i style="width:${d / a * 100}%"></i></i>` : ''}</span></a>`; }).join('')}</div></div><div class="floor"></div></div>`;
 }
 function zala() {
   const L = hall(arg), d = isJ() ? doneBy(me.id, arg) : 0, a = need(arg), nx = isJ() && !locked() && L.find(w => !out(w) && !full(E(me.id, w)));
-  $('view').innerHTML = `<div class="hall" style="--w:${WALL[arg]}"><div class="in"><div class="hh"><div><h1>${N[arg]}</h1><p>${isJ() ? `Оцінено ${d} з ${a}` : robit(a)}</p></div>${nx ? `<a class="b gold" href="#robota-${nx.id}">${d ? 'Продовжити' : 'Почати оцінювання'}</a>` : ''}</div>
-${[...Object.keys(A), undefined].map(c => { const G = L.filter(w => (catOf(w) || undefined) === c); return G.length ? `<h2 class="age">${c ? A[c] : NOAGE}</h2><div class="wall">${G.map(w => { const e = isJ() && E(me.id, w), f = full(e); return `<a class="pc ${f && !e.x || isA() ? 'on' : ''} ${out(w) ? 'out' : ''}" href="#robota-${w.id}" style="text-decoration:none"><i class="lamp"></i><span class="frame"><img src="${th(w)}" ${dim(w)} alt=""></span><br><span class="tag"><b>${esc(w.name)}</b>${esc(w.title || 'Без назви')}${out(w) ? '<br><i style="color:var(--wine)">Знято</i>' : f ? `<br><i>${e.x ? 'Не оцінюю' : sum(e) + ' із 40'}</i>` : ''}</span></a>`; }).join('')}</div>` : ''; }).join('')}</div><div class="floor"></div></div>`;
+  $('view').innerHTML = `<div class="hall" style="--w:${WALL[arg]}"><div class="cornice"></div><div class="in"><div class="hh"><div><h1>${FX.letters(N[arg])}</h1><p>${isJ() ? `Оцінено ${d} з ${a}` : robit(a)}</p></div>${nx ? `<a class="b gold" href="#robota-${nx.id}">${d ? 'Продовжити' : 'Почати оцінювання'}</a>` : ''}</div>
+${[...Object.keys(A), undefined].map(c => { const G = L.filter(w => (catOf(w) || undefined) === c); return G.length ? `<h2 class="age">${c ? A[c] : NOAGE}</h2><div class="wall">${G.map(w => { const e = isJ() && E(me.id, w), f = full(e); return `<a class="pc ${f && !e.x || isA() ? 'on' : ''} ${out(w) ? 'out' : ''}" href="#robota-${w.id}" style="text-decoration:none"><i class="cone"></i><i class="lamp"></i><span class="frame tilt"><img src="${th(w)}" ${dim(w)} alt=""></span><br><span class="tag"><b>${esc(w.name)}</b>${esc(w.title || 'Без назви')}${out(w) ? '<br><i style="color:var(--wine)">Знято</i>' : f ? `<br><i>${e.x ? 'Не оцінюю' : sum(e) + ' із 40'}</i>` : ''}</span></a>`; }).join('')}</div>` : ''; }).join('')}</div><div class="dado"></div><div class="floor"></div></div>`;
+  $$('.pc', $('view')).forEach((p, i) => { p.style.setProperty('--i', i); p.style.setProperty('--sw', (i % 2 ? -2.5 : 2.5) + 'deg'); });
 }
 
 /* ---------- Робота ---------- */
@@ -106,17 +128,25 @@ function robota() {
   const w = by[arg], n = nomOf(w), L = hall(n), i = L.indexOf(w), e = isJ() ? E(me.id, w) : null, x = e?.x, ks = e?.k || [], c = catOf(w), any = ks.some(Boolean), no = x || out(w) || locked(), miss = 4 - ks.filter(Boolean).length;
   const facts = [w.school, w.teacher && 'Педагог: ' + w.teacher, w.tech].filter(Boolean).map(t => esc(t).replace(/\.$/, '')).join('. ');
   const old = $('view').querySelector('.pic'), keepPic = old?.dataset.id === w.id;
-  $('view').innerHTML = `<div class="room" style="--w:${WALL[n]}"><div class="in"><p class="crumb"><a href="#zala-${n}">До зали «${N[n]}»</a><span>${c ? A[c] : NOAGE}</span><span>${i + 1} з ${L.length}</span></p>
-<div class="pic" data-id="${w.id}"><i class="lamp"></i><div class="frame"><button class="mat" id="mat" aria-label="Збільшити фото"><img id="im" alt="${esc(`${w.name}${w.title ? ', ' + w.title : ''}`)}" width="${w.ph[shot][0]}" height="${w.ph[shot][1]}"></button></div>${w.p.length > 1 ? `<div class="shots">${w.p.map((p, k) => `<button data-shot="${k}" ${k === shot ? 'aria-current="true"' : ''} aria-label="Фото ${k + 1}"><img alt="" data-ph="${p}"></button>`).join('')}</div>` : ''}</div>
+  $('view').innerHTML = `<div class="room" style="--w:${WALL[n]};--n:${x || isA() ? 4 : ks.filter(Boolean).length}"><i class="beam"></i><div class="cornice"></div><div class="in"><p class="crumb"><a href="#zala-${n}">До зали «${N[n]}»</a><span>${c ? A[c] : NOAGE}</span><span>${i + 1} з ${L.length}</span></p>
+<div class="pic" data-id="${w.id}"><i class="lamp"></i><div class="frame tilt"><button class="mat" id="mat" aria-label="Збільшити фото"><img id="im" alt="${esc(`${w.name}${w.title ? ', ' + w.title : ''}`)}" width="${w.ph[shot][0]}" height="${w.ph[shot][1]}"></button><span class="seal ${full(e) && !x ? 'on' : ''}" aria-hidden="true">${sum(e)}</span></div>${w.p.length > 1 ? `<div class="shots">${w.p.map((p, k) => `<button data-shot="${k}" ${k === shot ? 'aria-current="true"' : ''} aria-label="Фото ${k + 1}"><img alt="" data-ph="${p}"></button>`).join('')}</div>` : ''}</div>
 <article class="plate"><h1>${esc(w.title || 'Без назви')}</h1><p class="who">${esc(w.name)}${w.age ? `, ${w.age} ${plural(w.age, 'рік', 'роки', 'років')}` : ''}</p><p class="facts">${facts}.</p><p class="see">${esc(w.see)}</p>
 ${out(w) ? '<p class="fl no"><b>Роботу знято з оцінювання.</b></p>' : ''}${w.flags.map(f => `<p class="fl ${f[0]}">${esc(f[2])}</p>`).join('')}
 ${isA() ? '<p class="fl">Адміністратор бачить роботи, але балів не ставить. Щоб оцінювати, увійдіть під своїм логіном члена журі.</p>' : `
 ${x ? `<p class="fl"><b>Ви не оцінюєте цю роботу</b>${e.pre ? `: ${esc(O.ownWhy)} (п. 5.5).` : ' (п. 5.5: свої учні та родичі).'}</p>` : O.local.includes(me.id) && w.school.startsWith('Степанівськ') && !locked() ? '<p class="fl">Якщо це ваш учень, учениця чи родич, натисніть «Не оцінюю» (п. 5.5).</p>' : ''}
-<div class="${no ? 'off' : ''}" ${no ? 'inert' : ''}>${CR.map((k, a) => `<fieldset class="cr"><legend>${k[0]}<small>${k[1]}</small></legend><div class="rule">${Array.from({ length: 10 }, (_, b) => `<button data-k="${a}" data-v="${b + 1}" class="${b < (ks[a] || 0) ? 'on' : ''}" aria-pressed="${ks[a] === b + 1}">${b + 1}</button>`).join('')}</div></fieldset>`).join('')}</div>
-<div class="sum"><strong>${x ? '—' : sum(e)}<small> із 40</small></strong><p>${locked() ? 'Оцінювання закрито' : x ? 'Без оцінки' : full(e) ? 'Оцінено' : any ? `Ще ${miss} ${plural(miss, 'критерій', 'критерії', 'критеріїв')}` : 'Поставте бал за кожним критерієм'}</p>${out(w) || locked() ? '' : `<div class="bts"><button class="b" id="abst">${x ? 'Усе ж оцінити' : 'Не оцінюю'}</button>${any && !x ? '<button class="b" id="clr">Стерти</button>' : ''}</div>`}</div>
+<div class="${no ? 'off' : ''}" ${no ? 'inert' : ''}>${CR.map((k, a) => `<fieldset class="cr"><legend>${k[0]}<small>${k[1]}</small></legend><div class="rule" data-v="${ks[a] || 0}" style="--v:${ks[a] || 0}"><i class="fill"></i><i class="knob"></i>${Array.from({ length: 10 }, (_, b) => `<button data-k="${a}" data-v="${b + 1}" class="${b < (ks[a] || 0) ? 'on' : ''}" aria-pressed="${ks[a] === b + 1}">${b + 1}</button>`).join('')}</div></fieldset>`).join('')}</div>
+<div class="sum"><strong>${x ? '—' : `<span id="tot" data-v="${sum(e)}">${sum(e)}</span>`}<small> із 40</small></strong><p id="say">${locked() ? 'Оцінювання закрито' : x ? 'Без оцінки' : full(e) ? 'Оцінено' : any ? `Ще ${miss} ${plural(miss, 'критерій', 'критерії', 'критеріїв')}` : 'Поставте бал за кожним критерієм'}</p>${out(w) || locked() ? '' : `<div class="bts"><button class="b" id="abst">${x ? 'Усе ж оцінити' : 'Не оцінюю'}</button>${x ? '' : `<button class="b" id="clr" ${any ? '' : 'hidden'}>Стерти</button>`}</div>`}</div>
 <label class="lab" for="note">Примітка<input type="text" id="note" maxlength="300" ${locked() ? 'disabled' : ''} value="${esc(e?.n || '')}" placeholder="Наприклад: висунути на відзнаку"></label>`}
-<div class="go">${isJ() && !locked() ? `<button class="b main" id="next">${full(e) || out(w) ? 'Наступна неоцінена' : 'Пропустити, наступна неоцінена'}</button>` : ''}<button class="b" data-to="${L[i - 1]?.id || ''}" ${i ? '' : 'disabled'}>Попередня</button><button class="b" data-to="${L[i + 1]?.id || ''}" ${L[i + 1] ? '' : 'disabled'}>Наступна</button></div></article></div></div>`;
-  if (keepPic) $('view').querySelector('.pic').replaceWith(old); else pics(w);
+<div class="go">${isJ() && !locked() ? `<button class="b main ${full(e) && !x ? 'ready' : ''}" id="next">${full(e) || out(w) ? 'Наступна неоцінена' : 'Пропустити, наступна неоцінена'}</button>` : ''}<button class="b" data-to="${L[i - 1]?.id || ''}" ${i ? '' : 'disabled'}>Попередня</button><button class="b" data-to="${L[i + 1]?.id || ''}" ${L[i + 1] ? '' : 'disabled'}>Наступна</button></div></article></div></div>`;
+  if (keepPic) { const s = old.querySelector('.seal'); s.className = `seal ${full(e) && !x ? 'on' : ''}`; s.textContent = sum(e); $('view').querySelector('.pic').replaceWith(old); } else pics(w);
+}
+// Бал змінюється на місці, без перемальовування, щоб планка й світло рухалися плавно
+function score(had) {
+  const w = by[arg], e = E(me.id, w), ks = e.k, f = full(e), V = $('view'), miss = 4 - ks.filter(Boolean).length, any = ks.some(Boolean); if (e.x || !$('tot') || !$('clr')) draw(); $('clr').hidden = !any;
+  $$('.rule', V).forEach((r, a) => { r.dataset.v = ks[a] || 0; r.style.setProperty('--v', ks[a] || 0); $$('button', r).forEach((b, i) => { b.className = i < ks[a] ? 'on' : ''; b.setAttribute('aria-pressed', ks[a] === i + 1); }); });
+  FX.count($('tot'), sum(e)); $('say').textContent = f ? 'Оцінено' : any ? `Ще ${miss} ${plural(miss, 'критерій', 'критерії', 'критеріїв')}` : 'Поставте бал за кожним критерієм';
+  const R = V.querySelector('.room'), s = V.querySelector('.seal'), n = $('next'); R.style.setProperty('--n', ks.filter(Boolean).length); s.textContent = sum(e); s.classList.toggle('on', f); n.classList.toggle('ready', f); n.textContent = f ? 'Наступна неоцінена' : 'Пропустити, наступна неоцінена';
+  if (f && !had) { R.classList.remove('flare'); void R.offsetWidth; R.classList.add('flare'); navigator.vibrate?.(18); }
 }
 function pics(w) {
   const id = w.id, im = $('im'); im.width = w.ph[shot][0]; im.height = w.ph[shot][1]; $$('.shots button').forEach((b, k) => k === shot ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
@@ -177,7 +207,7 @@ function admin() {
   const t = need(), un = live().filter(unsolved).length, srv = !['no', 'wait'].includes(STORE.st), inn = J.filter(j => S.seen[j.id]).length, all = J.filter(j => doneBy(j.id) === t).length;
   $('view').innerHTML = `<div class="sheet"><div class="in"><h1>Адмінка</h1><p class="lead">Керуйте доступом, стежте за перебігом і відкрийте підсумки, коли всі завершать. Чужі бали змінити звідси не можна.</p>
 <ul class="chk"><li class="${srv ? 'y' : ''}"><span><b>Спільний сервер ${srv ? 'працює' : 'ще не оновлено'}</b>${srv ? '' : '<br>Без нього оцінки лишаються на пристроях журі. На комп’ютері, звідки запускали голосування, двічі клацніть <code>onovyty-server.cmd</code> у папці проєкту.'}</span></li><li class="${un ? '' : 'y'}"><span><b>${un ? `Невирішені питання: ${un}` : 'Усі питання щодо робіт вирішено'}</b>${un ? '<br><a href="#pytannia">Перейти до питань</a>' : ''}</span></li>${srv ? `<li class="${inn === 5 ? 'y' : ''}"><b>Увійшли ${inn} з ${J.length} членів журі</b></li><li class="${all === 5 ? 'y' : ''}"><b>Завершили оцінювання ${all} з ${J.length}</b></li>` : ''}</ul>
-<h2>Перебіг</h2><table class="tb"><thead><tr><th>Член журі</th>${Object.values(N).map(v => `<th class="num">${v}</th>`).join('')}<th class="num">Разом</th></tr></thead><tbody>${J.map(j => `<tr><td><b>${esc(j.name)}</b><small>${srv ? ago(S.seen[j.id]) : 'стане видно після оновлення сервера'}</small></td>${Object.keys(N).map(k => { const d = doneBy(j.id, k), a = need(k); return `<td class="num ${d === a ? 'full' : ''}" data-l="${N[k].split(' ').pop()}">${d} з ${a}</td>`; }).join('')}<td class="num ${doneBy(j.id) === t ? 'full' : ''}" data-l="Разом">${doneBy(j.id)} з ${t}</td></tr>`).join('')}</tbody></table>
+<h2>Перебіг</h2><table class="tb"><thead><tr><th>Член журі</th>${Object.values(N).map(v => `<th class="num">${v}</th>`).join('')}<th class="num">Разом</th></tr></thead><tbody>${J.map(j => `<tr><td><b>${esc(j.name)}</b><small>${srv ? ago(S.seen[j.id]) : 'стане видно після оновлення сервера'}</small></td>${Object.keys(N).map(k => { const d = doneBy(j.id, k), a = need(k); return `<td class="num ${d === a ? 'full' : ''}" data-l="${N[k].split(' ').pop()}">${d} з ${a}<span class="pg"><i style="width:${a ? d / a * 100 : 0}%"></i></span></td>`; }).join('')}<td class="num ${doneBy(j.id) === t ? 'full' : ''}" data-l="Разом">${doneBy(j.id)} з ${t}</td></tr>`).join('')}</tbody></table>
 <h2>Оцінювання й підсумки</h2><p class="lead">${S.set.shown ? 'Оцінювання закрито, підсумки бачать усі члени журі.' : S.set.closed ? 'Оцінювання закрито. Підсумки бачите лише ви.' : 'Оцінювання відкрито. Бали одне одного члени журі не бачать.'}</p><div class="bts" style="margin-top:16px">${S.set.shown || S.set.closed ? '<button class="b" id="reopen">Продовжити оцінювання</button>' : ''}${S.set.shown ? '' : `<button class="b main" id="reveal" ${srv ? '' : 'disabled'}>Закрити оцінювання й показати підсумки журі</button>`}<a class="b" href="#pidsumky">Переглянути підсумки</a></div>
 <h2>Входи журі</h2><p class="lead">Паролі бачите лише ви. Надсилайте запрошення кожному особисто, не в спільний чат.</p><div class="acc">${J.map(j => { const p = S.vault.pw[j.id], self = S.own.includes(j.id); return `<div><h3>${esc(j.name)}</h3><p class="m s">${esc(j.post)}</p><dl><dt>Логін</dt><dd>${esc(j.login)}</dd><dt>Пароль</dt><dd>${self ? 'власний, його знає лише член журі' : p ? eyeOn.has(j.id) ? `${esc(p.p)} <button data-eye="${j.id}">сховати</button>` : `•••••••••••• <button data-eye="${j.id}">показати</button>` : ''}</dd></dl><div class="bts"><button class="b gold" data-inv="${j.id}" ${self ? 'disabled' : ''}>Копіювати запрошення</button><button class="b" data-new="${j.id}" ${srv ? '' : 'disabled'}>Новий пароль</button></div></div>`; }).join('')}</div>
 <h2>Документи</h2><div class="bts" style="margin-top:16px"><button class="b gold" id="prot">Протокол журі (Word)</button><button class="b" id="allsh">Оцінювальні листи всіх (Word)</button>${srv ? '' : '<button class="b" id="incode">Прийняти код оцінок</button>'}</div></div></div>`;
@@ -186,7 +216,7 @@ function admin() {
 /* ---------- Дії на сторінці ---------- */
 $('view').onclick = async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset, w = by[arg];
-  if (d.k) { const id = me.id, had = full(E(id, w)), k = [...(E(id, w)?.k || [0, 0, 0, 0])]; k[d.k] = k[d.k] == d.v ? 0 : +d.v; put({ k, x: false }); draw(); if (!had && full(E(id, w)) && doneBy(id) === need()) toast('Ви оцінили всі роботи. Дякуємо!'); }
+  if (d.k) { const id = me.id, had = full(E(id, w)), k = [...(E(id, w)?.k || [0, 0, 0, 0])]; k[d.k] = k[d.k] == d.v ? 0 : +d.v; put({ k, x: false }); score(had); if (!had && full(E(id, w)) && doneBy(id) === need()) toast('Ви оцінили всі роботи. Дякуємо!'); }
   else if (b.id === 'abst') { put({ x: !E(me.id, w)?.x }); draw(); }
   else if (b.id === 'clr') { const was = { [w.id]: structuredClone(S.s[me.id][w.id]) }; put({ k: [0, 0, 0, 0], x: false }); draw(); toast('Бали стерто.', () => back(S.s[me.id], [w.id], was)); }
   else if (b.id === 'next') nextUn(); else if (d.to) location.hash = 'robota-' + d.to;
@@ -239,17 +269,20 @@ function ceremony() {
     const v = W.filter(w => w.nom === n && !out(w)).sort((a, b) => b.votes - a.votes)[0]; if (v) deck.push({ w: v, d: 'Приз глядацьких симпатій', n: N[n] });
   }
   if (deck.length < 3) return toast('Оголошувати ще нічого: немає жодної оцінки.'); deck.push({ h: 'Дякуємо кожному учаснику!', p: 'Ваші листівки поїдуть до захисників і захисниць України. Щасливого Різдва!' });
-  at = 0; $('show').className = ''; $('show').showModal(); $('show').requestFullscreen?.().catch(() => { }); slide(); setTimeout(() => $('show').classList.add('open'), 500);
+  at = 0; $('show').className = ''; $('show').showModal(); $('show').requestFullscreen?.().catch(() => { }); paint(); setTimeout(() => $('show').classList.add('open'), 600);
 }
-function slide() {
+let gold = null, turn = 0;
+async function slide() { const my = ++turn; gold?.stop(); $('show').classList.remove('seek'); $('slide').classList.add('dim'); await FX.wait(260); if (my === turn && $('show').open) paint(my); }
+async function paint(my = ++turn) {
   const s = deck[at], b = $('slide'); $('scount').textContent = `${at + 1} з ${deck.length}`; $('sprev').disabled = !at; $('snext').disabled = at === deck.length - 1; b.scrollTop = 0;
-  if (s.h) { b.className = 't'; b.innerHTML = `<div><h2>${esc(s.h)}</h2>${s.p ? `<p>${esc(s.p)}</p>` : ''}</div>`; return; }
-  b.className = ''; b.innerHTML = `<div class="ph"><i class="lamp"></i><div class="frame"><img alt="" src="${th(s.w)}" width="${s.w.ph[0][0]}" height="${s.w.ph[0][1]}" style="width:auto;height:auto"></div></div><div><p class="d">${esc(s.d)}</p><h2>${esc(s.w.name)}</h2><p>${esc([s.w.title && `«${s.w.title}»`, s.w.school].filter(Boolean).join('. '))}${s.w.teacher ? '<br>Педагог: ' + esc(s.w.teacher) : ''}</p><p class="n" style="margin-top:16px">${esc(s.n)}</p></div>`;
-  const now = at; STORE.photo(s.w.p[0]).then(u => { if (now === at) b.querySelector('img').src = u; }).catch(() => { }); const nx = deck[at + 1]; if (nx?.w) STORE.photo(nx.w.p[0]).catch(() => { });
+  if (s.h) { b.className = 't'; if (at && at === deck.length - 1) gold = FX.field($('gold'), 'gold'); b.innerHTML = `<div><h2>${FX.letters(s.h, esc)}</h2>${s.p ? `<p>${esc(s.p)}</p>` : ''}</div>`; return; }
+  b.className = ''; b.innerHTML = `<div class="ph rv hid"><i class="lamp"></i><div class="frame"><img alt="" src="${th(s.w)}" width="${s.w.ph[0][0]}" height="${s.w.ph[0][1]}" style="width:auto;height:auto"></div></div><div class="tx"><p class="d">${esc(s.d)}</p><h2 class="hid">${FX.letters(s.w.name, esc)}</h2><p class="hid">${esc([s.w.title && `«${s.w.title}»`, s.w.school].filter(Boolean).join('. '))}${s.w.teacher ? '<br>Педагог: ' + esc(s.w.teacher) : ''}</p><p class="n" style="margin-top:16px">${esc(s.n)}</p></div>`;
+  const now = at, top = s.d === DIP[1]; if (top && !FX.calm.matches) { $('show').classList.add('seek'); FX.wait(2100).then(() => { if (my !== turn || !$('show').open) return; $('show').classList.remove('seek'); $$('.hid', b).forEach(e => { e.classList.remove('hid'); const c = e.cloneNode(true); e.replaceWith(c); }); gold = FX.field($('gold'), 'gold'); }); }
+  STORE.photo(s.w.p[0]).then(u => { if (now === at) b.querySelector('.ph img').src = u; }).catch(() => { }); const nx = deck[at + 1]; if (nx?.w) STORE.photo(nx.w.p[0]).catch(() => { });
 }
 const step = d => { const n = at + d; if (n >= 0 && n < deck.length) { at = n; slide(); } }; $('sprev').onclick = () => step(-1); $('snext').onclick = () => step(1);
 let sx = null; $('slide').addEventListener('pointerdown', e => sx = e.clientX); $('slide').addEventListener('pointerup', e => { if (sx != null && Math.abs(e.clientX - sx) > 60) step(e.clientX < sx ? 1 : -1); sx = null; });
-$('show').addEventListener('close', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('show').open && matchMedia('(hover:hover)').matches) $('show').close(); });
+$('show').addEventListener('close', () => { turn++; gold?.stop(); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('show').open && matchMedia('(hover:hover)').matches) $('show').close(); });
 
 /* ---------- Word ---------- */
 let lib; const load = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/docx.js'; s.onload = () => ok(window.docx); s.onerror = () => { lib = null; no(Error()); }; document.head.append(s); });

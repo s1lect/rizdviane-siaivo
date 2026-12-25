@@ -12,9 +12,12 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="jury.css">
+<link rel="stylesheet" href="motion.css">
 </head>
 <body>
+<canvas id="dust" aria-hidden="true"></canvas>
 <div id="login" hidden>
+  <div class="cornice" aria-hidden="true"></div>
   <div class="hang" id="hangl" aria-hidden="true"></div>
   <div class="door"><i class="lamp"></i><div class="frame"><form id="lf">
     <h1>Журі конкурсу</h1><p>«Різдвяне сяйво України», 2026</p>
@@ -35,9 +38,10 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="zoom" aria-label="Фото крупно"><button class="x" aria-label="Закрити">×</button><div><img alt=""></div></dialog>
 <dialog id="box" aria-labelledby="boxt"><button class="x" aria-label="Закрити">×</button><div id="boxb"></div></dialog>
-<dialog id="show" aria-label="Оголошення переможців"><div id="slide"></div><i class="cur l"></i><i class="cur r"></i><div class="sbar"><button id="sprev">Назад</button><span id="scount"></span><button id="snext">Далі</button></div><button class="x" aria-label="Закрити">×</button></dialog>
+<dialog id="show" aria-label="Оголошення переможців"><i class="spot a"></i><i class="spot b"></i><div id="slide"></div><canvas id="gold" aria-hidden="true"></canvas><i class="cur l"></i><i class="cur r"></i><div class="sbar"><button id="sprev">Назад</button><span id="scount"></span><button id="snext">Далі</button></div><button class="x" aria-label="Закрити">×</button></dialog>
 <script src="../config.js"></script>
 <script src="store.js"></script>
+<script src="motion.js"></script>
 <script src="jury.js"></script>
 </body>
 </html>
