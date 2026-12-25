@@ -55,7 +55,7 @@ async function boot() {
 function door(msg) {
   $('login').hidden = false; $('app').hidden = true; $('lm').textContent = msg || '';
   if (!$('hangl').children.length) for (const [i, id] of HANG.entries()) $(i % 2 ? 'hangr' : 'hangl').insertAdjacentHTML('beforeend', `<div class="frame tilt" style="--i:${i}"><img src="../img/${id}-1s.webp" alt=""></div>`);
-  $('login').classList.remove('opened'); $('login').classList.toggle('first', !msg); dust(true);
+  $('login').classList.remove('opened'); $('login').classList.toggle('first', !msg && !document.hidden); setTimeout(() => $('login').classList.remove('first'), 3200); dust(true);
 }
 let dusty = null; const dust = on => { if (on && !dusty) dusty = FX.field($('dust'), 'dust'); if (!on && dusty) { dusty.stop(); dusty = null; } };
 $('eye').onclick = () => { const p = $('pw'), s = p.type === 'password'; p.type = s ? 'text' : 'password'; $('eye').textContent = s ? 'Сховати' : 'Показати'; $('eye').setAttribute('aria-pressed', s); };
