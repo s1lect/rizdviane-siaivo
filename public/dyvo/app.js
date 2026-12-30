@@ -91,7 +91,7 @@
     [1, -1].forEach(q => foto(W[(cur + q + W.length) % W.length].id + '-t').catch(() => {}));
   }
   function vkul() { const q = D.querySelector('.v-k'); if (!q) return; const id = W[cur].id; q.innerHTML = ''; [0, 1, 2].forEach(n => { const b = el('button'), t = el('span', '', BALY[n]); b.setAttribute('aria-pressed', picks[n] === id); if (picks[n] && picks[n] !== id) t.append(el('small', '', 'зараз на № ' + by[picks[n]].n)); if (picks[n] === id) t.append(el('small', '', 'висить тут')); b.append(kulia(n), t); b.onclick = () => povisyty(n, id); q.append(b); }); }
-  D.onclick = e => { if (e.target === D) D.close(); }; D.onkeydown = e => { if (e.key === 'ArrowLeft') perehliad(cur - 1); if (e.key === 'ArrowRight') perehliad(cur + 1); };
+  D.onclick = e => { if (e.target === D) D.close(); }; document.onkeydown = e => { if (!D.open) return; if (e.key === 'ArrowLeft') perehliad(cur - 1); if (e.key === 'ArrowRight') perehliad(cur + 1); };
   let tx = null; D.addEventListener('touchstart', e => tx = e.target.closest('.dva') ? null : e.touches[0].clientX, { passive: true }); D.addEventListener('touchend', e => { if (tx === null) return; const q = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(q) > 70) perehliad(cur + (q < 0 ? 1 : -1)); });
 
   // ---- стан
