@@ -16,7 +16,7 @@
   const sha = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), hex = async s => [...await sha(s)].map(b => b.toString(16).padStart(2, '0')).join('');
   const aes = async s => crypto.subtle.importKey('raw', await sha(s), 'AES-GCM', false, ['decrypt']);
   const fk = await aes('foto|' + key), token = ak ? await hex('admin|' + ak) : await hex('vote|' + key);
-  const open = async (f, k = fk) => { const r = await fetch('a/' + f, { cache: f.endsWith('list.bin') || f === 'who.bin' ? 'no-cache' : 'default' }); if (!r.ok) throw new Error('404'); const b = await r.arrayBuffer(); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); };
+  const open = async (f, k = fk) => { const get = async n => { const r = await fetch('a/' + f + (n ? '?r=' + Date.now() : ''), { cache: n || f === 'list.bin' || f === 'who.bin' ? 'no-cache' : 'default' }).catch(() => ({ ok: false })); if (r.ok || n > 2) return r; await new Promise(q => setTimeout(q, 700 + 1200 * n)); return get(n + 1); }; const r = await get(0); if (!r.ok) throw new Error('404'); const b = await r.arrayBuffer(); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); };
   const json = async (f, k) => JSON.parse(new TextDecoder().decode(await open(f, k)));
   const U = {}, foto = f => U[f] ||= open(f + '.bin').then(b => URL.createObjectURL(new Blob([b], { type: 'image/webp' })), e => { delete U[f]; throw e; });
   const kad = (id, sfx, alt, wh) => { const i = el('img'); i.alt = alt; if (wh) { i.width = wh[0]; i.height = wh[1]; } foto(`${id}-${sfx}`).then(u => { i.onload = () => i.classList.add('je'); i.src = u; }).catch(() => i.alt = 'Фото не завантажилося'); return i; };
