@@ -122,6 +122,14 @@ export class Dyvo extends DurableObject {
       CREATE TABLE IF NOT EXISTS conf (k TEXT PRIMARY KEY, v TEXT);`);
     this.sql.exec(`INSERT OR IGNORE INTO conf VALUES ('salt', ?)`, crypto.randomUUID() + crypto.randomUUID());
     this.salt = this.sql.exec(`SELECT v FROM conf WHERE k = 'salt'`).one().v;
+    // Новий тур (DYVO_ROUND): попередні голоси переходять в архів old, усі голосують заново
+    this.round = env.DYVO_ROUND || '1';
+    const was = this.sql.exec(`SELECT v FROM conf WHERE k = 'round'`).toArray()[0]?.v || '1';
+    if (was !== this.round) ctx.storage.transactionSync(() => {
+      this.sql.exec('CREATE TABLE IF NOT EXISTS old (round TEXT, vid TEXT, name TEXT, p1 TEXT, p2 TEXT, p3 TEXT, dev TEXT, net TEXT, at INTEGER, off INTEGER)');
+      this.sql.exec('INSERT INTO old SELECT ?, vid, name, p1, p2, p3, dev, net, at, off FROM b', was); this.sql.exec('DELETE FROM b');
+      this.sql.exec(`INSERT OR REPLACE INTO conf VALUES ('round', ?)`, this.round);
+    });
   }
 
   get set() { return { closesAt: this.closes, shown: false, ...JSON.parse(this.sql.exec(`SELECT v FROM conf WHERE k = 'set'`).toArray()[0]?.v || '{}') }; }
@@ -137,7 +145,7 @@ export class Dyvo extends DurableObject {
 
   view(adm, vid) {
     const set = this.set, me = vid && this.sql.exec('SELECT name, p1, p2, p3 FROM b WHERE vid = ?', vid).toArray()[0];
-    return { now: Date.now(), ...set, open: Date.now() < set.closesAt, voters: this.sql.exec('SELECT count(*) AS c FROM b WHERE off = 0').one().c,
+    return { now: Date.now(), round: this.round, ...set, open: Date.now() < set.closesAt, voters: this.sql.exec('SELECT count(*) AS c FROM b WHERE off = 0').one().c,
       ...(me && { mine: { name: me.name, picks: [me.p1, me.p2, me.p3] } }), ...((adm || set.shown) && { totals: this.totals() }),
       ...(adm && { list: this.sql.exec('SELECT vid, name, p1, p2, p3, net, at, off FROM b ORDER BY at DESC').toArray() }) };
   }
@@ -148,6 +156,7 @@ export class Dyvo extends DurableObject {
     if (b.act === 'vote') {
       const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40), p = Array.isArray(b.picks) ? b.picks.map(String) : [];
       if (name.length < 3 || p.length !== 3 || new Set(p).size !== 3 || !p.every(x => /^[a-z0-9]{8}$/.test(x))) return no(400, 'bad_request');
+      if (String(b.round || '1') !== this.round) return no(409, 'round');
       const net = await this.hash('net|' + ip), dev = await this.hash(`dev|${ip}|${String(b.device || '').slice(0, 400)}`);
       if (Date.now() >= this.set.closesAt) return no(423, 'closed');
       vid ||= crypto.randomUUID();

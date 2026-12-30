@@ -41,7 +41,7 @@
   const R = {}, stina = el('div', 'stina');
   const io = new IntersectionObserver(L => L.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); const w = by[x.target.dataset.id], k = x.target.querySelector('.kad'); k.append(kad(w.id, 'ts', 'Ялинка, робота № ' + w.n)); }), { rootMargin: '500px' });
   W.forEach((w, i) => {
-    const r = R[w.id] = el('article', 'r'), b = el('button', 'f'), k = el('span', 'kad'), t = el('span'); r.dataset.id = w.id; r.style.setProperty('--k', [-1.6, 1.2, -.7, 1.8, -1.1][i % 5] + 'deg'); k.style.aspectRatio = w.t ? Math.max(.6, Math.min(1.5, w.t[0] / w.t[1])) : 1;
+    const r = R[w.id] = el('article', 'r'), b = el('button', 'f'), k = el('span', 'kad'), t = el('span'); r.dataset.id = w.id; r.style.setProperty('--k', [-1.6, 1.2, -.7, 1.8, -1.1][i % 5] + 'deg'); const wh = w.c || w.t; k.style.aspectRatio = wh ? Math.max(.6, Math.min(1.6, wh[0] / wh[1])) : 1;
     t.append(el('span', '', '№ ' + w.n), el('small', '', w.w ? 'Є побажання' : '')); b.append(k, t); b.setAttribute('aria-label', `Робота № ${w.n}: відкрити`); b.onclick = () => perehliad(W.indexOf(w)); r.append(b); stina.append(r); io.observe(r);
   });
   function maliui() {
@@ -73,20 +73,20 @@
     s.onpointerup = s.onpointercancel = e => { const q = d; d = null; if (q) { q.remove(); tgt?.classList.remove('cil'); if (tgt && e.type === 'pointerup' && picks[n] !== tgt.dataset.id) povisyty(n, tgt.dataset.id); tgt = null; s.dataset.t = 1; setTimeout(() => delete s.dataset.t, 50); } };
     s.onclick = () => { if (s.dataset.t) return; picks[n] ? perehliad(W.indexOf(by[picks[n]])) : say('Відкрий роботу й вибери кулю або перетягни кулю просто на фото'); };
   }
-  const POM = { device: 'З цього пристрою вже голосували', network: 'Із цієї мережі вже забагато голосів. Спробуй через мобільний інтернет', closed: 'Голосування вже завершено', net: 'Немає зв’язку. Спробуй ще раз', bad_request: 'Перевір ім’я та три кулі' };
+  const POM = { round: 'Додалася нова робота. Онови сторінку й проголосуй ще раз', device: 'З цього пристрою вже голосували', network: 'Із цієї мережі вже забагато голосів. Спробуй через мобільний інтернет', closed: 'Голосування вже завершено', net: 'Немає зв’язку. Спробуй ще раз', bad_request: 'Перевір ім’я та три кулі' };
   async function nadislaty(e) {
     e.preventDefault(); const b = $('#kuli .btn'), name = $('#kuli input').value.trim(); if (name.length < 3) return say('Напиши ім’я та прізвище', 1); b.disabled = true;
-    try { const again = !!st.mine; st = await call({ act: 'vote', name, picks, device: [navigator.userAgent, screen.width, screen.height, devicePixelRatio, navigator.language].join('|') }); sent = true; stan(); maliui(); say(again ? 'Вибір змінено' : 'Дякуємо! Твій голос зараховано'); sviato(); }
+    try { const again = !!st.mine; st = await call({ act: 'vote', round: st.round, name, picks, device: [navigator.userAgent, screen.width, screen.height, devicePixelRatio, navigator.language].join('|') }); sent = true; stan(); maliui(); say(again ? 'Вибір змінено' : 'Дякуємо! Твій голос зараховано'); sviato(); }
     catch (x) { say(POM[x.message] || 'Не вдалося надіслати. Спробуй ще раз', 1); if (x.message === 'closed') onovy(); else panel(); }
   }
 
   // ---- перегляд
   const D = $('#vik'); let cur = 0;
   function perehliad(i) {
-    cur = (i + W.length) % W.length; const w = W[cur], v = el('div', 'v'), hd = el('div', 'v-h'), nav = el('div'), dva = el('div', 'dva' + (w.t && w.w ? '' : ' odna'));
+    cur = (i + W.length) % W.length; const w = W[cur], v = el('div', 'v'), hd = el('div', 'v-h'), nav = el('div'), dva = el('div', 'dva' + (w.u ? ' try' : w.t && w.w ? '' : ' odna'));
     [['‹', 'Попередня', () => perehliad(cur - 1)], ['›', 'Наступна', () => perehliad(cur + 1)], ['×', 'Закрити', () => D.close()]].forEach(([t, l, f]) => { const b = el('button', 'kr', t); b.setAttribute('aria-label', l); b.onclick = f; nav.append(b); });
     hd.append(el('h2', '', 'Робота № ' + w.n + (who[w.id] ? `, ${who[w.id].name}` : '')), nav);
-    [['t', 'Ялинка'], ['w', 'Побажання']].forEach(([s, l]) => { if (!w[s]) return; const f = el('figure'), q = el('div', 'kad'); q.style.background = 'none'; q.append(kad(w.id, s, `${l}, робота № ${w.n}`, w[s])); f.append(q, el('figcaption', '', l)); dva.append(f); });
+    [['t', 'Ялинка'], ['u', 'Ялинка, друге фото'], ['w', 'Побажання']].forEach(([s, l]) => { if (!w[s]) return; const f = el('figure'), q = el('div', 'kad'); q.style.background = 'none'; q.append(kad(w.id, s, `${l}, робота № ${w.n}`, w[s])); f.append(q, el('figcaption', '', l)); dva.append(f); });
     v.append(hd, dva); if (!ak && st?.open && !st.shown) v.append(el('div', 'v-k')); D.innerHTML = ''; D.append(v); vkul(); if (!D.open) D.showModal();
     [1, -1].forEach(q => foto(W[(cur + q + W.length) % W.length].id + '-t').catch(() => {}));
   }
@@ -108,7 +108,7 @@
       M.append(el('h2', '', st?.shown ? 'Усі роботи' : `${W.length} ${pl(W.length, 'робота', 'роботи', 'робіт')}`), stina);
     } zmina();
   }
-  async function onovy() { try { st = await call(); if (st.mine && !mem.get('p')) picks = st.mine.picks.map(x => by[x] ? x : null); } catch (e) { if (e.message === 'wrong') return lyst('Посилання не підійшло', 'Скопіюй його з чату повністю й відкрий ще раз.'); if (!st) st = null; } ekran(); }
+  async function onovy() { try { st = await call(); const tur = st.round || '1'; if ((mem.get('r') || '1') !== tur) { if (picks.some(x => x)) say('Додалася нова робота, тож голосуємо заново. Повісь три кулі ще раз'); picks = [null, null, null]; mem.set('p', '[]'); mem.set('r', tur); } if (st.mine && !mem.get('p')) picks = st.mine.picks.map(x => by[x] ? x : null); } catch (e) { if (e.message === 'wrong') return lyst('Посилання не підійшло', 'Скопіюй його з чату повністю й відкрий ще раз.'); if (!st) st = null; } ekran(); }
 
   // ---- організатор
   function admin() {
