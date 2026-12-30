@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "jury": "node jury.mjs",
+    "dyvo": "node dyvo.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },

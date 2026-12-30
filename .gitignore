@@ -3,3 +3,4 @@ node_modules
 .wrangler
 works-dir.txt
 jury-private
+dyvo-private

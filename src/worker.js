@@ -81,6 +81,7 @@ async function api(req, env, url, allowed) {
       }
     }
     if (url.pathname.startsWith('/api/jury')) return jury(req, env);
+    if (url.pathname === '/api/dyvo') return dyvo(req, env);
     return json({ error: 'not_found' }, 404);
 }
 
@@ -95,6 +96,77 @@ async function jury(req, env) {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
   const r = await env.JURY.get(env.JURY.idFromName('2026')).call(id, [...d].map(b => b.toString(16).padStart(2, '0')).join(''), network(req.headers.get('cf-connecting-ip') || 'unknown'), body);
   return json(r.body, r.status);
+}
+
+// «Новорічне диво»: учасники простору заходять за секретним посиланням і вішають три кулі (3, 2 і 1 бал)
+async function dyvo(req, env) {
+  if (!env.DYVO_VOTE || !env.DYVO_ADMIN) return json({ error: 'no_dyvo' }, 503);
+  const token = (req.headers.get('authorization') || '').match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+  if (!token) return json({ error: 'login' }, 401);
+  const d = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const adm = await sameKey(d, env.DYVO_ADMIN);
+  if (!adm && !(await sameKey(d, env.DYVO_VOTE))) return json({ error: 'wrong' }, 401);
+  let body = null;
+  if (req.method === 'POST') { try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); } }
+  else if (req.method !== 'GET') return json({ error: 'bad_request' }, 400);
+  const r = await env.DYVO.get(env.DYVO.idFromName('2026')).call(adm, goodId(body?.vid || req.headers.get('x-vid')), network(req.headers.get('cf-connecting-ip') || 'unknown'), body);
+  return json(r.body, r.status);
+}
+
+export class Dyvo extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql; this.closes = Date.parse(env.DYVO_CLOSES_AT); this.max = Number(env.DYVO_MAX_PER_IP) || 40;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS b (vid TEXT PRIMARY KEY, name TEXT, p1 TEXT, p2 TEXT, p3 TEXT, dev TEXT, net TEXT, at INTEGER, off INTEGER DEFAULT 0);
+      CREATE UNIQUE INDEX IF NOT EXISTS b_dev ON b (dev);
+      CREATE TABLE IF NOT EXISTS conf (k TEXT PRIMARY KEY, v TEXT);`);
+    this.sql.exec(`INSERT OR IGNORE INTO conf VALUES ('salt', ?)`, crypto.randomUUID() + crypto.randomUUID());
+    this.salt = this.sql.exec(`SELECT v FROM conf WHERE k = 'salt'`).one().v;
+  }
+
+  get set() { return { closesAt: this.closes, shown: false, ...JSON.parse(this.sql.exec(`SELECT v FROM conf WHERE k = 'set'`).toArray()[0]?.v || '{}') }; }
+
+  async hash(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.salt + s)))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+  // Бали: 3, 2, 1. За рівних балів вище той, у кого більше перших місць, потім других
+  totals() {
+    const t = {};
+    for (const r of this.sql.exec('SELECT p1, p2, p3 FROM b WHERE off = 0').toArray()) [r.p1, r.p2, r.p3].forEach((w, i) => { const x = t[w] ||= { id: w, s: 0, n: [0, 0, 0] }; x.s += 3 - i; x.n[i]++; });
+    return Object.values(t).sort((a, b) => b.s - a.s || b.n[0] - a.n[0] || b.n[1] - a.n[1] || (a.id < b.id ? -1 : 1));
+  }
+
+  view(adm, vid) {
+    const set = this.set, me = vid && this.sql.exec('SELECT name, p1, p2, p3 FROM b WHERE vid = ?', vid).toArray()[0];
+    return { now: Date.now(), ...set, open: Date.now() < set.closesAt, voters: this.sql.exec('SELECT count(*) AS c FROM b WHERE off = 0').one().c,
+      ...(me && { mine: { name: me.name, picks: [me.p1, me.p2, me.p3] } }), ...((adm || set.shown) && { totals: this.totals() }),
+      ...(adm && { list: this.sql.exec('SELECT vid, name, p1, p2, p3, net, at, off FROM b ORDER BY at DESC').toArray() }) };
+  }
+
+  async call(adm, vid, ip, b) {
+    const no = (status, error) => ({ status, body: { error } }), ok = body => ({ status: 200, body });
+    if (!b) return ok(this.view(adm, vid));
+    if (b.act === 'vote') {
+      const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40), p = Array.isArray(b.picks) ? b.picks.map(String) : [];
+      if (name.length < 3 || p.length !== 3 || new Set(p).size !== 3 || !p.every(x => /^[a-z0-9]{8}$/.test(x))) return no(400, 'bad_request');
+      const net = await this.hash('net|' + ip), dev = await this.hash(`dev|${ip}|${String(b.device || '').slice(0, 400)}`);
+      if (Date.now() >= this.set.closesAt) return no(423, 'closed');
+      vid ||= crypto.randomUUID();
+      if (this.sql.exec('SELECT 1 FROM b WHERE vid = ?', vid).toArray().length) this.sql.exec('UPDATE b SET name = ?, p1 = ?, p2 = ?, p3 = ?, at = ? WHERE vid = ?', name, ...p, Date.now(), vid);
+      else {
+        if (this.sql.exec('SELECT 1 FROM b WHERE dev = ?', dev).toArray().length) return no(409, 'device');
+        if (this.sql.exec('SELECT count(*) AS c FROM b WHERE net = ?', net).one().c >= this.max) return no(409, 'network');
+        this.sql.exec('INSERT INTO b VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)', vid, name, ...p, dev, net, Date.now());
+      }
+      return ok({ ...this.view(adm, vid), vid });
+    }
+    if (!adm) return no(403, 'not_yours');
+    if (b.act === 'off') this.sql.exec('UPDATE b SET off = ? WHERE vid = ?', b.off ? 1 : 0, String(b.id));
+    else if (b.act === 'set') {
+      const s = this.set, c = Number(b.closesAt); if (b.closesAt !== undefined && Number.isFinite(c) && c > 0) s.closesAt = c; if (b.shown !== undefined) s.shown = !!b.shown;
+      this.sql.exec(`INSERT OR REPLACE INTO conf VALUES ('set', ?)`, JSON.stringify({ closesAt: s.closesAt, shown: s.shown }));
+    } else return no(400, 'bad_request');
+    return ok(this.view(adm, vid));
+  }
 }
 
 export class Ballot extends DurableObject {

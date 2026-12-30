@@ -3,8 +3,8 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "BALLOT", "class_name": "Ballot" }, { "name": "JURY", "class_name": "Jury" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ballot"] }, { "tag": "v2", "new_sqlite_classes": ["Jury"] }],
+  "durable_objects": { "bindings": [{ "name": "BALLOT", "class_name": "Ballot" }, { "name": "JURY", "class_name": "Jury" }, { "name": "DYVO", "class_name": "Dyvo" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ballot"] }, { "tag": "v2", "new_sqlite_classes": ["Jury"] }, { "tag": "v3", "new_sqlite_classes": ["Dyvo"] }],
   "vars": {
     // Час київський (+02:00 взимку)
     "OPENS_AT": "2026-12-23T18:00:00+02:00",
@@ -14,6 +14,11 @@
     // Відбитки паролів журі (самих паролів тут немає); оновлює npm run jury
     "JURY_USERS": "man:6e6f94dff4b8f446c96de39867e59278a9646b5228f82c8825afef60c53243d1,hla:7fd2b6c9a781f5bb90ec034ff56cd41d97f03fae49aca39734f27206e16c04b0,kac:521be1f3d08fe1630bdca447418ea3ef379a9559871bfd0838a23a8e519d34f6,rod:694d6647f0fdc572f595f29e76d74813748f9e4a743bda9a857ac3f973011889,hov:c7a873b1d395d275df1b6ee9bce8e0cb690340de5aa81d264b0da2d0a9c1e6bf,adm:8f8543758f3b03074a2d7d3433fd2bb7260c4ac7864fa27108a5b569717e8a74",
     "JURY_CHAIR": "man",
+    // «Новорічне диво»: коли закінчується голосування, скільки пристроїв з однієї мережі й відбитки ключів (npm run dyvo)
+    "DYVO_CLOSES_AT": "2026-12-31T11:00:00+02:00",
+    "DYVO_MAX_PER_IP": "40",
+    "DYVO_VOTE": "8d18d758af7b4ed1931a445b664da087a001c747426a30ea2459ee16e6aeeac0",
+    "DYVO_ADMIN": "33dc5774c8a315f512a5bace62f0cd3f9a307bc99f46df050b3f4330f691f7d3",
     // Звідки сторінка може надсилати голоси (через пробіл)
     "ALLOWED_ORIGINS": "https://s1lect.github.io"
   }
