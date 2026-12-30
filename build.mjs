@@ -3,6 +3,8 @@
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import sharp from 'sharp';
 
+// На сервері Cloudflare папки з оригіналами немає: беремо готові фото з public/, нічого не стираючи.
+if (!process.env.WORKS_DIR && !fs.existsSync('works-dir.txt') && !JSON.parse(fs.readFileSync('curation.json', 'utf8')).source) { console.log('Папки з оригіналами немає, лишаю готові фото.'); process.exit(0); }
 const cfg = JSON.parse(fs.readFileSync('curation.json', 'utf8'));
 if (!cfg.source) cfg.source = process.env.WORKS_DIR || fs.readFileSync('works-dir.txt', 'utf8').trim(); // тека з папками номінацій
 const out = 'public/img';
